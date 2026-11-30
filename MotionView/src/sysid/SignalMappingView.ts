@@ -31,7 +31,7 @@ export class SignalMappingView {
     this.#panel.hidden = false;
     this.#hostRow.hidden = log !== null;
     this.#host.required = log === null;
-    this.#action.textContent = log ? "Import mapped signals" : "Connect and capture";
+    this.#action.textContent = log ? "Import signals" : "Start capture";
     this.#fields.replaceChildren(...fields.map(([key, text, kind, required]) => {
       const label = document.createElement("label");
       label.textContent = text;

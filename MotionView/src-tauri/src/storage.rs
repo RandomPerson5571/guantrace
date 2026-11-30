@@ -179,7 +179,7 @@ pub fn read_document(path: &Path, kind: DocumentKind) -> Result<ReadOutcome, Str
         });
     };
     let mut notice = format!(
-        "MotionView restored your {} from the last clean shutdown.",
+        "Guantrace restored your {} from the last clean shutdown.",
         kind.description()
     );
     if let Err(error) = atomic_write(path, contents.as_bytes()) {

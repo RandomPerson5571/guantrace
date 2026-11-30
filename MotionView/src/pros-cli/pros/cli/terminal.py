@@ -68,7 +68,7 @@ def terminal(port: str, backend: str, **kwargs):
         port = resolve_cortex_port(port)
         kwargs['raw'] = True
     if not port:
-        return -1
+        raise click.ClickException("No robot serial port available.")
 
     if backend == 'share':
         raise NotImplementedError('Share backend is not yet implemented')

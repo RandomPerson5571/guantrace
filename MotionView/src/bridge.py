@@ -671,8 +671,6 @@ async def broadcast(line: str):
         line = "No v5 devices were found."
     elif "You must be in a PROS project directory" in line:
         line = "The PROS Path selected is not inside of a PROS Project."
-    elif "Couldn't find the response header in the device response after" in line:
-        line = "Connected device disconnected."
     elif "The PROS Path selected is not inside of a PROS Project" in line:
         line = "The PROS Path selected is not inside of a PROS Project."
         
@@ -731,7 +729,7 @@ class ProsTerminalRunner:
         self.reader_task: Optional[asyncio.Task] = None
         self._broadcast_task: Optional[asyncio.Task] = None
         self._broadcast_queue: Optional[asyncio.Queue[str]] = None
-        self._broadcast_drops = 0
+        self._pty_paused = False
         self._op_lock = asyncio.Lock()
 
         # Unix PTY support
@@ -746,16 +744,6 @@ class ProsTerminalRunner:
         self._broadcast_queue = asyncio.Queue(maxsize=1_024)
         self._broadcast_task = asyncio.create_task(self._broadcast_lines())
 
-    def _enqueue_broadcast(self, line: str):
-        if self._broadcast_queue is None:
-            return
-        try:
-            self._broadcast_queue.put_nowait(line)
-        except asyncio.QueueFull:
-            # Serial output is untrusted and can be arbitrarily fast. Preserve
-            # bridge responsiveness rather than creating an unbounded task list.
-            self._broadcast_drops += 1
-
     async def _broadcast_lines(self):
         assert self._broadcast_queue is not None
         while True:
@@ -765,13 +753,9 @@ class ProsTerminalRunner:
             while len(lines) < 128 and not self._broadcast_queue.empty():
                 lines.append(self._broadcast_queue.get_nowait())
             try:
-                if self._broadcast_drops:
-                    dropped = self._broadcast_drops
-                    self._broadcast_drops = 0
-                    await broadcast(f"[UI] bridge dropped {dropped} records; diagnostics may have gaps")
                 telemetry = []
                 for line in lines:
-                    if line.startswith(("GT1,", "GTD1,", "GTE1,")):
+                    if line.startswith(("GT1,", "GTD1,", "GTE1,", "GTE2,")):
                         telemetry.append(line)
                         continue
                     if telemetry:
@@ -783,6 +767,8 @@ class ProsTerminalRunner:
             finally:
                 for _ in lines:
                     self._broadcast_queue.task_done()
+                if self._pty_paused and not self._broadcast_queue.full():
+                    self._drain_pty_buffer()
 
     async def _stop_broadcast_worker(self):
         if self._broadcast_task is None:
@@ -814,6 +800,7 @@ class ProsTerminalRunner:
                 pass
             self._pty_master_fd = None
         self._pty_buf = b""
+        self._pty_paused = False
 
     @property
     def running(self) -> bool:
@@ -891,10 +878,18 @@ class ProsTerminalRunner:
                 pass
             self.reader_task = None
 
-        await self._stop_broadcast_worker()
-
-        # Close PTY reader hook + fds on Unix
+        # Finish broadcasting complete records already read at the stop boundary.
+        # Detach the PTY before awaiting queue space so it cannot refill the buffer.
+        pending_pty = self._pty_buf
         self._close_pty_reader()
+        queue = self._broadcast_queue
+        if graceful and queue is not None:
+            for raw in pending_pty.split(b"\n")[:-1]:
+                line = raw.decode("utf-8", errors="replace").rstrip("\r").strip()
+                if line:
+                    await queue.put(line)
+            await queue.join()
+        await self._stop_broadcast_worker()
 
         proc = self.proc
         self.proc = None
@@ -1014,11 +1009,25 @@ class ProsTerminalRunner:
         self._pty_buf += data
         if len(self._pty_buf) > 256 * 1024:
             self._pty_buf = self._pty_buf[-256 * 1024:]
+        self._drain_pty_buffer()
+
+    def _drain_pty_buffer(self):
+        queue = self._broadcast_queue
+        if queue is None or self._pty_master_fd is None or self._loop is None:
+            return
         while b"\n" in self._pty_buf:
+            if queue.full():
+                if not self._pty_paused:
+                    self._loop.remove_reader(self._pty_master_fd)
+                    self._pty_paused = True
+                return
             raw, self._pty_buf = self._pty_buf.split(b"\n", 1)
             line = raw.decode("utf-8", errors="replace").rstrip("\r").strip()
             if line:
-                self._enqueue_broadcast(line)
+                queue.put_nowait(line)
+        if self._pty_paused:
+            self._loop.add_reader(self._pty_master_fd, self._on_pty_data_ready)
+            self._pty_paused = False
 
     async def _start_pipes(self):
         creationflags = 0
@@ -1060,6 +1069,8 @@ class ProsTerminalRunner:
             return
 
         proc = self.proc
+        queue = self._broadcast_queue
+        assert queue is not None
         stdout = proc.stdout
         discarding_line = False
         while True:
@@ -1070,7 +1081,7 @@ class ProsTerminalRunner:
                 line = await stdout.readuntil(b"\n")
             except asyncio.LimitOverrunError as error:
                 if not discarding_line:
-                    self._enqueue_broadcast(
+                    await queue.put(
                         f"Decoder Error: {type(error).__name__}: {error}"
                     )
                 discarding_line = True
@@ -1089,7 +1100,7 @@ class ProsTerminalRunner:
                 continue
             text = line.decode("utf-8", errors="replace").rstrip("\r\n")
             if text.strip():
-                self._enqueue_broadcast(text)
+                await queue.put(text)
 
         # The child hit EOF on its own (robot unplugged, brain rebooted, etc.)
         # rather than via stop()/kill(), which cancel this task before it can
@@ -1103,9 +1114,9 @@ class ProsTerminalRunner:
                     # This control marker lets the frontend clear its live
                     # streaming state without adding a misleading success
                     # exit diagnostic to the console.
-                    self._enqueue_broadcast("[INTERNAL] terminal closed")
+                    await queue.put("[INTERNAL] terminal closed")
                 else:
-                    self._enqueue_broadcast(f"[UI] terminal exited (code {returncode})")
+                    await queue.put(f"[UI] terminal exited (code {returncode})")
 
 
 runner = ProsTerminalRunner()

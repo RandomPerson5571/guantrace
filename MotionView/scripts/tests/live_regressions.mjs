@@ -19,7 +19,12 @@ globalThis.requestAnimationFrame = (callback) => {
 };
 
 try {
-  const { appendGraphPoint, maxSamples } = await server.ssrLoadModule("/brain/graphTelemetry.ts");
+  const { appendGraphPoint, storeReading, maxSamples } = await server.ssrLoadModule("/brain/graphTelemetry.ts");
+  const delayed = [];
+  for (const x of [10, 12]) assert.equal(storeReading(delayed, { x, y: x }), "append");
+  assert.equal(storeReading(delayed, { x: 11, y: 0 }), "insert");
+  assert.equal(storeReading(delayed, { x: 11, y: 0 }), "ignore");
+  assert.deepEqual(delayed.map(p => p.x), [10, 11, 12]);
   const zeros = [{ x: 0, y: 0 }];
   appendGraphPoint(zeros, { x: 0.5, y: 0 });
   assert.equal(zeros.length, 6);
@@ -61,6 +66,12 @@ try {
       ],
     });
     const parser = new LiveLineParser();
+    assert.equal(parser.classify("GT1,21,6,tune.position_in,-1.25"),
+      "[WATCH],21,INFO,tune.position_in,-1.25");
+    assert.equal(parser.classify("GT1,21,6,drive.motor.10.current_ma,326"),
+      "[WATCH],21,INFO,drive.motor.10.current_ma,326");
+    assert.equal(parser.classify("GT1,4294967296,6,tune.position_in,0"), "");
+    assert.equal(parser.classify("GT1,21,6,tune.position_in,1e999"), "");
     const parsed = parser.parse(
       {
         lines: [

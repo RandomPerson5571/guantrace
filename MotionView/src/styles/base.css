@@ -4,12 +4,25 @@
   --timelineH: 180px;
   --toolbarH: 54px;
   --topbarH: 50px;
-  --bg: #0b0f14;
-  --panel: #101720;
-  --text: #e7eef7;
-  --muted: #93a4b8;
-  --line: #233244;
+  color-scheme: dark;
+  --bg: #101012;
+  --panel: #18181b;
+  --surface-raised: #222225;
+  --surface-hover: #29292d;
+  --surface-selected: #303034;
+  --text: #efeff1;
+  --muted: #a6a6ae;
+  --line: #303035;
+  --control-line: #47474e;
+  --accent: #a5e8cc;
+  --focus: #b9f5dd;
   overscroll-behavior: none;
   -webkit-user-select: none;
   user-select: none;
+}
+
+:root { --analysis-font: system-ui, -apple-system, "Segoe UI", sans-serif; }
+:is(.brainPanel, .brainGraphWindow, .sysidPanel, .analysisWindow) {
+  font-family: var(--analysis-font);
+  font-variant-numeric: tabular-nums;
 }

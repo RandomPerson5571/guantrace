@@ -1545,6 +1545,26 @@ dependencies = [
 ]
 
 [[package]]
+name = "guantrace"
+version = "1.4.0"
+dependencies = [
+ "base64 0.22.1",
+ "libc",
+ "reqwest 0.11.27",
+ "semver",
+ "serde",
+ "serde_json",
+ "sha2",
+ "tauri",
+ "tauri-build",
+ "tauri-plugin-dialog",
+ "tauri-plugin-posthog",
+ "tauri-plugin-shell",
+ "tauri-plugin-single-instance",
+ "uuid",
+]
+
+[[package]]
 name = "h2"
 version = "0.3.27"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -2299,26 +2319,6 @@ dependencies = [
  "libc",
  "wasi",
  "windows-sys 0.61.2",
-]
-
-[[package]]
-name = "motionview"
-version = "1.4.0"
-dependencies = [
- "base64 0.22.1",
- "libc",
- "reqwest 0.11.27",
- "semver",
- "serde",
- "serde_json",
- "sha2",
- "tauri",
- "tauri-build",
- "tauri-plugin-dialog",
- "tauri-plugin-posthog",
- "tauri-plugin-shell",
- "tauri-plugin-single-instance",
- "uuid",
 ]
 
 [[package]]

@@ -1,12 +1,14 @@
+import { chartFont, inspectSamples, sampleTooltip } from "../charts/inspect";
 import { emitTo } from "@tauri-apps/api/event";
 import Chart from "chart.js/auto";
 import { requiredElement } from "../dom/elements";
 import { isTauriRuntime } from "../tauri/commands";
 import {
-  graphDevice, graphPrefix, graphRequest, graphUpdate, maxSamples, metrics,
+  graphDevice, graphPrefix, graphRequest, graphUpdate, appendGraphPoint, metrics,
   type GraphRequest, type GraphUpdate, type Metric, type Point,
 } from "./graphTelemetry";
 import { getCurrentWebviewWindow } from "@tauri-apps/api/webviewWindow";
+import "../styles/base.css";
 import "./brain.css";
 
 const graphs = requiredElement("brainGraphs", HTMLElement);
@@ -27,7 +29,7 @@ if (device) {
 }
 
 async function start(device: NonNullable<ReturnType<typeof graphDevice>>): Promise<void> {
-  const plots = new Map<Metric, { chart: Chart<"line", Point[]>; value: HTMLElement; points: Point[] }>();
+  const plots = new Map<Metric, { chart: Chart<"line", Point[]>; value: HTMLElement; points: Point[]; displayed: Point[] }>();
   for (const metric of device.metrics) {
     const { label, unit, color } = metrics[metric];
     const panel = document.createElement("section");
@@ -45,13 +47,15 @@ async function start(device: NonNullable<ReturnType<typeof graphDevice>>): Promi
     panel.append(header, plot);
     graphs.append(panel);
     const chart = new Chart(canvas, {
+      plugins: [inspectSamples],
       type: "line",
-      data: { datasets: [{ label, data: [], borderColor: color, backgroundColor: color,
-        borderWidth: 2, pointRadius: 2, pointHoverRadius: 5, spanGaps: 0.35 }] },
+      data: { datasets: [{ label: `${label} (${unit})`, data: [], borderColor: color, backgroundColor: color,
+        borderWidth: 2, pointRadius: 2, pointHoverRadius: 5, spanGaps: true }] },
       options: {
+        font: chartFont,
         responsive: true, maintainAspectRatio: false, animation: false, parsing: false,
-        interaction: { mode: "nearest", intersect: false },
-        plugins: { legend: { display: false } },
+        interaction: { mode: "nearest", axis: "x", intersect: false },
+        plugins: { tooltip: sampleTooltip, legend: { display: false } },
         scales: {
           x: { type: "linear", title: { display: true, text: "Robot time (s)", color: "#aebdce" },
             ticks: { color: "#aebdce" }, grid: { color: "#263243" } },
@@ -59,9 +63,31 @@ async function start(device: NonNullable<ReturnType<typeof graphDevice>>): Promi
         },
       },
     });
-    plots.set(metric, { chart, value, points: [] });
+    plots.set(metric, { chart, value, points: [], displayed: [] });
   }
 
+  const range = requiredElement("graphRange", HTMLSelectElement);
+  const pause = requiredElement("graphPause", HTMLButtonElement);
+  let paused = false;
+  function redraw(chart: Chart<"line", Point[]>, points: Point[]) {
+    const seconds = Number(range.value);
+    const end = points.at(-1)?.x ?? 0;
+    chart.data.datasets[0].data = seconds ? points.filter(point => point.x >= end - seconds) : points;
+    chart.update("none");
+  }
+  range.onchange = () => {
+    for (const graph of plots.values()) redraw(graph.chart, graph.displayed);
+  };
+  pause.onclick = () => {
+    paused = !paused;
+    pause.textContent = paused ? "Resume" : "Pause";
+    pause.setAttribute("aria-pressed", String(paused));
+    if (!paused) for (const graph of plots.values()) {
+      graph.displayed = graph.points;
+      redraw(graph.chart, graph.displayed);
+    }
+  };
+  const revisions: GraphRequest["revisions"] = {};
   let session = "";
   let sequence = 0;
   let lastSequence = 0;
@@ -76,13 +102,19 @@ async function start(device: NonNullable<ReturnType<typeof graphDevice>>): Promi
       const series = update.signals[metric];
       const incoming = series?.points ?? [];
       const reset = session !== update.session;
-      if (reset || incoming.length) {
+      const replace = reset || revisions[metric] !== series?.revision;
+      revisions[metric] = series?.revision;
+      if (replace || incoming.length) {
         // A reply can overlap the previous one when IPC takes longer than a poll.
-        const after = reset ? -Infinity : graph.points.at(-1)?.x ?? -Infinity;
-        graph.points = [...(reset ? [] : graph.points), ...incoming.filter(point => point.x > after)]
-          .slice(-maxSamples);
-        graph.chart.data.datasets[0].data = graph.points;
-        graph.chart.update("none");
+        const after = replace ? -Infinity : graph.points.at(-1)?.x ?? -Infinity;
+        graph.points = replace ? [] : graph.points.slice();
+        for (const point of incoming) {
+          if (point.x > after) appendGraphPoint(graph.points, point);
+        }
+        if (!paused || reset) {
+          graph.displayed = graph.points;
+          redraw(graph.chart, graph.displayed);
+        }
       }
       const last = graph.points.at(-1);
       const reading = last
@@ -114,12 +146,12 @@ async function start(device: NonNullable<ReturnType<typeof graphDevice>>): Promi
       const last = graph.points.at(-1);
       if (last) after[metric] = last.x;
     }
-    const request: GraphRequest = { key, session, after, sequence: ++sequence };
+    const request: GraphRequest = { key, session, after, revisions, sequence: ++sequence };
     if (native) void emitTo("main", graphRequest, request).catch(() => {});
     else window.opener?.postMessage({ type: graphRequest, request }, location.origin);
   };
   poll();
-  const timer = window.setInterval(poll, 250);
+  const timer = window.setInterval(poll, 100);
   window.addEventListener("pagehide", () => {
     clearInterval(timer);
     unlisten?.();

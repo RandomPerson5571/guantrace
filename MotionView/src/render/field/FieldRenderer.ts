@@ -266,7 +266,7 @@ export class FieldRenderer {
       const w = canvas.getBoundingClientRect().width;
       const h = canvas.getBoundingClientRect().height;
       ctx.clearRect(0, 0, w, h);
-      ctx.fillStyle = "#0b0f14";
+      ctx.fillStyle = "#101012";
       ctx.fillRect(0, 0, w, h);
 
       if (!fieldImg) return;

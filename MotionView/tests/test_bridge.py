@@ -73,27 +73,40 @@ class PipeReaderTests(unittest.IsolatedAsyncioTestCase):
     async def test_telemetry_burst_is_batched_without_reordering_control(self):
         records = [f"GT1,{i},{i},drive.motor.1.rpm,0" for i in range(600)]
         for line in records + ["[INTERNAL] terminal closed"]:
-            self.runner._enqueue_broadcast(line)
+            self.runner._broadcast_queue.put_nowait(line)
         await asyncio.wait_for(self.runner._broadcast_queue.join(), timeout=2)
         self.assertEqual("\n".join(self.socket.lines).splitlines(),
                          records + ["[INTERNAL] terminal closed"])
         self.assertLess(len(self.socket.lines), 10)
         self.assertEqual(self.socket.lines[-1], "[INTERNAL] terminal closed")
 
-    async def test_diagnostic_records_preserve_descriptor_order_and_report_drops(self):
-        records = ["GTD1,0,device.motor.1.rpm,motor,1,rpm,float64,100",
-                   "GT1,1,1,drive.motor.1.rpm,0",
-                   "GTE1,1,1,1,0,1,1,1,0,0,1,0,0,0"]
-        for line in records:
-            self.runner._enqueue_broadcast(line)
+    async def test_pty_backpressure_preserves_every_record(self):
+        from unittest.mock import Mock
+        records = [f"GTE2,{i},1,{i},0,1,1,1,0,0,1,0,0,0" for i in range(4096)]
+        self.runner._loop = Mock()
+        self.runner._pty_master_fd = 123
+        self.runner._pty_buf = ("\n".join(records) + "\n").encode()
+        self.runner._drain_pty_buffer()
+        self.assertTrue(self.runner._pty_paused)
         await asyncio.wait_for(self.runner._broadcast_queue.join(), timeout=2)
+        self.assertFalse(self.runner._pty_paused)
+        self.runner._loop.add_reader.assert_called_once()
         self.assertEqual("\n".join(self.socket.lines).splitlines(), records)
-        self.socket.lines.clear()
-        for _ in range(1025):
-            self.runner._enqueue_broadcast(records[1])
-        await asyncio.wait_for(self.runner._broadcast_queue.join(), timeout=2)
-        self.assertTrue(self.socket.lines[0].startswith("[UI] bridge dropped 1 records"))
-        self.assertEqual(self.runner._broadcast_drops, 0)
+        self.runner._pty_master_fd = None
+
+    async def test_stop_flushes_enqueued_records_and_complete_pty_lines(self):
+        self.runner._broadcast_queue.put_nowait("GTE2,queued")
+        self.runner._pty_buf = b"GTE2,buffered\npartial"
+        await self.runner._terminate(graceful=True)
+        self.assertEqual("\n".join(self.socket.lines).splitlines(), ["GTE2,queued", "GTE2,buffered"])
+
+    async def test_pipe_burst_preserves_every_ekf_sequence(self):
+        records = [f"GTE1,{i},1,{i},0,1,1,1,0,0,1,0,0,0" for i in range(4096)]
+        reader = asyncio.StreamReader()
+        reader.feed_data(("\n".join(records) + "\n").encode())
+        reader.feed_eof()
+        frames = await self.read_to_exit(reader)
+        self.assertEqual("\n".join(frames).splitlines(), records + ["[INTERNAL] terminal closed"])
 
     async def test_oversized_complete_line_reports_error_and_next_pose_survives(self):
         reader = asyncio.StreamReader()

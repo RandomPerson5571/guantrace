@@ -1,5 +1,5 @@
 import json
-from os import path
+from os import environ, path
 import uuid
 import requests
 from requests_futures.sessions import FuturesSession
@@ -15,6 +15,11 @@ PROS ANALYTICS CLASS
 
 class Analytics():
     def __init__(self):
+        self.sent = False
+        self.pendingRequests = []
+        if environ.get("MOTIONVIEW_HEADLESS") == "1":
+            self.useAnalytics = False
+            return
         from pros.config.cli_config import cli_config as get_cli_config
         self.cli_config = get_cli_config()
         #If GA hasn't been setup yet (first time install/update)
@@ -26,12 +31,10 @@ class Analytics():
                 "u_id": str(uuid.uuid4())
             }
         self.cli_config.save()
-        self.sent = False
         #Variables that the class will use
         self.gaID = self.cli_config.ga['ga_id']
         self.useAnalytics = self.cli_config.ga['enabled']
         self.uID = self.cli_config.ga['u_id']
-        self.pendingRequests = []
 
     def send(self,action):
         if not self.useAnalytics or self.sent:

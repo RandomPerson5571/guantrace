@@ -77,7 +77,7 @@ fn read_route_file(path: &std::path::Path) -> Result<ImportedRouteFile, String> 
     }
     let metadata = fs::metadata(path).map_err(|error| error.to_string())?;
     if metadata.len() > MAX_ROUTE_IMPORT_BYTES {
-        return Err("MotionView imports files up to 32 MB.".to_string());
+        return Err("Guantrace imports files up to 32 MB.".to_string());
     }
     let contents = fs::read_to_string(path).map_err(|error| error.to_string())?;
     let name = path
@@ -194,7 +194,7 @@ fn resolve_bridge_bin(app: &tauri::AppHandle) -> tauri::Result<std::path::PathBu
                 "no exe parent",
             ))
     }) {
-        // Where the main exe lives (e.g., Contents/MacOS or AppData/Local/MotionView/__up__)
+        // Where the main exe lives (e.g., Contents/MacOS or AppData/Local/Guantrace/__up__)
         roots.push(exe_dir.clone());
 
         // A bin/ next to the exe (some installers flatten to a bin folder)
@@ -228,10 +228,11 @@ fn resolve_bridge_bin(app: &tauri::AppHandle) -> tauri::Result<std::path::PathBu
 
             // Windows MSI often installs the exe under AppData\\Local\\Programs\\<App>,
             // while external resources may land in AppData\\Local\\<App>. Walk one level
-            // higher and look for a sibling MotionView folder as well.
+            // higher and look for a sibling product folder as well.
             if let Some(grand) = parent.parent() {
-                roots.push(grand.join("MotionView"));
-                roots.push(grand.join("MotionView").join("bin"));
+                let product = grand.join(&app.package_info().name);
+                roots.push(product.join("bin"));
+                roots.push(product);
             }
         }
     }
@@ -721,6 +722,23 @@ fn spawn_bridge(
 }
 
 #[tauri::command]
+async fn open_analysis_graph(window: tauri::WebviewWindow, id: String, title: String) -> Result<(), String> {
+    if window.label() != "main" || id.len() != 36
+        || !id.bytes().all(|b| b.is_ascii_hexdigit() || b == b'-')
+    {
+        return Err("Invalid graph window".into());
+    }
+    tauri::WebviewWindowBuilder::new(window.app_handle(), format!("analysis-{id}"),
+        tauri::WebviewUrl::App("analysis-graph.html".into()))
+        .title(title)
+        .inner_size(900.0, 620.0)
+        .min_inner_size(420.0, 320.0)
+        .build()
+        .map(|_| ())
+        .map_err(|err| err.to_string())
+}
+
+#[tauri::command]
 async fn open_brain_graph(window: tauri::WebviewWindow, key: String) -> Result<(), String> {
     let (kind, port) = key.split_once(':').ok_or("Invalid device")?;
     if window.label() != "main"
@@ -786,8 +804,8 @@ async fn open_route_file(app: tauri::AppHandle) -> Result<Option<ImportedRouteFi
         let Some(file_path) = app
             .dialog()
             .file()
-            .set_title("Open MotionView Route")
-            .add_filter("MotionView routes", &["json", "log", "txt", "csv"])
+            .set_title("Open recorded run")
+            .add_filter("Robot logs and routes", &["json", "log", "txt", "csv"])
             .blocking_pick_file()
         else {
             return Ok(None);
@@ -873,10 +891,10 @@ fn main() {
         .name("motionview-main".into())
         .stack_size(8 * 1024 * 1024)
         .spawn(run_app)
-        .expect("failed to create MotionView application thread");
+        .expect("failed to create Guantrace application thread");
 
     if app_thread.join().is_err() {
-        eprintln!("MotionView application thread terminated unexpectedly.");
+        eprintln!("Guantrace application thread terminated unexpectedly.");
         std::process::exit(1);
     }
 }
@@ -887,7 +905,7 @@ fn main() {
 }
 
 fn run_app() {
-    println!("DO NOT CLOSE THIS WINDOW. MotionView runs off of it and cannot function without this window open.");
+    println!("DO NOT CLOSE THIS WINDOW. Guantrace runs off of it and cannot function without this window open.");
 
     let builder = tauri::Builder::default().plugin(tauri_plugin_dialog::init());
     // This is paired with the larger Windows application thread above. Tauri
@@ -924,6 +942,7 @@ fn run_app() {
             settings::write_saved_paths,
             export::export_motionview_json,
             open_brain_graph,
+            open_analysis_graph,
             set_windows_fullscreen,
             get_window_fullscreen_state,
             reset_window_layout,

@@ -214,7 +214,7 @@ export class HelpView {
       }
       this.dom.feedbackDeliveryStatus.textContent = result === "sent"
         ? "Thanks! Your feedback was sent."
-        : "Feedback saved. It will send automatically when MotionView reconnects.";
+        : "Feedback saved. It will send automatically when Guantrace reconnects.";
       this.dom.feedbackDeliveryStatus.hidden = false;
     } catch (error) {
       console.error("Unable to submit feedback:", error);

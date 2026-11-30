@@ -66,14 +66,17 @@ export class ViewingLayoutView {
       if (getMode() !== "viewing") return;
       this.#leftSidebarDrag = {
         x: event.clientX,
-        width: this.leftSidebarWidth,
+        width: this.#leftSidebar.getBoundingClientRect().width,
       };
       document.body.style.cursor = "col-resize";
       event.preventDefault();
     });
     this.#splitter.addEventListener("mousedown", (event) => {
       if (getMode() !== "viewing") return;
-      this.#sidebarDrag = { x: event.clientX, width: this.sidebarWidth };
+      this.#sidebarDrag = {
+        x: event.clientX,
+        width: this.#sidebar.getBoundingClientRect().width,
+      };
       document.body.style.cursor = "col-resize";
       event.preventDefault();
     });

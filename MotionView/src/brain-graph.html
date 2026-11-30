@@ -3,7 +3,8 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>Device telemetry</title>
+  <title>Device telemetry | Guantrace</title>
+  <link rel="icon" type="image/svg+xml" href="./assets/guantrace.svg" />
   <script type="module" src="./brain/graphWindow.ts"></script>
 </head>
 <body class="brainGraphWindow">
@@ -13,6 +14,15 @@
         <h1 id="graphTitle">Device telemetry</h1>
         <p id="graphStatus" role="status">Connecting…</p>
       </div>
+      <label>Time range
+        <select id="graphRange">
+          <option value="0">All samples</option>
+          <option value="5">Last 5 seconds</option>
+          <option value="15">Last 15 seconds</option>
+          <option value="60">Last minute</option>
+        </select>
+      </label>
+      <button id="graphPause" type="button" aria-pressed="false">Pause</button>
     </header>
     <div id="brainGraphs" class="brainGraphs"></div>
   </main>

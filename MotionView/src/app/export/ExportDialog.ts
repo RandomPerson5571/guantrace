@@ -98,7 +98,7 @@ export class ExportDialog {
 
   open(): void {
     if (!this.dom.pathName.value) this.dom.pathName.value = "Untitled Path";
-    if (!this.dom.filename.value) this.dom.filename.value = "motionview-path";
+    if (!this.dom.filename.value) this.dom.filename.value = "guantrace-path";
     this.#submitError = "";
     this.dom.success.hidden = true;
     this.render();

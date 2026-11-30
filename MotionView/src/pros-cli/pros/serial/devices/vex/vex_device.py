@@ -53,13 +53,13 @@ class VEXDevice(GenericDevice):
 
     def _rx_packet(self, timeout: Optional[float] = None) -> Dict[str, Union[Union[int, bytes, bytearray], Any]]:
         # Optimized to read as quickly as possible w/o delay
-        start_time = time.time()
+        start_time = time.monotonic()
         response_header = bytes([0xAA, 0x55])
         response_header_stack = list(response_header)
         rx = bytearray()
         if timeout is None:
             timeout = self.default_timeout
-        while (len(rx) > 0 or time.time() - start_time < timeout) and len(response_header_stack) > 0:
+        while time.monotonic() - start_time < timeout and response_header_stack:
             b = self.port.read(1)
             if len(b) == 0:
                 continue
@@ -72,7 +72,7 @@ class VEXDevice(GenericDevice):
                 response_header_stack = bytearray(response_header)
                 rx = bytearray()
         if not rx == bytearray(response_header):
-            raise IOError(f"Couldn't find the response header in the device response after {timeout} s. "
+            raise TimeoutError(f"Couldn't find the response header in the device response after {timeout} s. "
                           f"Got {rx.hex()} but was expecting {response_header.hex()}")
         rx.extend(self.port.read(1))
         command = rx[-1]

@@ -381,7 +381,7 @@ jobs:
           TAG_NAME="${{ needs.validate-version.outputs.tag_name }}"
           OS_NAME="${{ matrix.os_name }}"
           BUNDLE_EXT="${{ matrix.bundle_ext }}"
-          OUTPUT_PATH="src-tauri/artifacts/motionview-${OS_NAME}_${TAG_NAME}.${BUNDLE_EXT}"
+          OUTPUT_PATH="src-tauri/artifacts/guantrace-${OS_NAME}_${TAG_NAME}.${BUNDLE_EXT}"
           
           mkdir -p src-tauri/artifacts
 
@@ -406,7 +406,7 @@ jobs:
       - name: Upload Artifacts
         uses: actions/upload-artifact@v4
         with:
-          name: motionview-${{ matrix.os_name }}_${{ needs.validate-version.outputs.tag_name }}
+          name: guantrace-${{ matrix.os_name }}_${{ needs.validate-version.outputs.tag_name }}
           path: MotionView/src-tauri/artifacts
           if-no-files-found: error
 

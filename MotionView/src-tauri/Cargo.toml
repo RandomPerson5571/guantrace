@@ -1,5 +1,5 @@
 [package]
-name = "motionview"
+name = "guantrace"
 version = "1.4.0"
 description = "Live visualizer for VEX robotics"
 authors = ["Lewis Pinstein"]

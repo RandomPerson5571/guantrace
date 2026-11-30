@@ -175,7 +175,6 @@ class V5Device(VEXDevice, SystemDevice):
 
     def __init__(self, port: BasePort):
         self._status = None
-        self._serial_cache = b''
         super().__init__(port)
 
     class DownloadChannel(object):
@@ -865,27 +864,12 @@ class V5Device(VEXDevice, SystemDevice):
 
     @retries
     def user_fifo_read(self) -> bytes:
-        # I can't really think of a better way to only return when a full
-        # COBS message was written than to just cache the data until we hit a \x00.
-
-        # read/write are the same command, behavior dictated by specifying
-        # length-to-read as 0xFF and providing additional payload bytes to write or
-        # specifying a length-to-read and no additional data to read.
-        logger(__name__).debug('Sending ext 0x27 command (read)')
-        # specifying a length to read (0x40 bytes) with no additional payload data.
-        tx_payload = struct.pack("<2B", self.channel_map['download'], 0x40)
-        # RX length isn't always 0x40 (end of buffer reached), so don't check_length.
-        self._serial_cache += self._txrx_ext_packet(0x27, tx_payload, 0, check_length=False)[1:]
-        logger(__name__).debug('Completed ext 0x27 command (read)')
-        # if _serial_cache doesn't have a \x00, pretend we didn't read anything.
-        if b'\x00' not in self._serial_cache:
-            return b''
-        # _serial_cache has a \x00, split off the beginning part and hand it down.
-        parts = self._serial_cache.split(b'\x00')
-        ret = parts[0] + b'\x00'
-        self._serial_cache = b'\x00'.join(parts[1:])
-
-        return ret
+        # The stream decoder owns framing. Forward every FIFO payload, including
+        # partial COBS packets and newline-delimited DriveLab records.
+        # The wireless FIFO can return up to 224 user bytes per transaction.
+        # Short replies are normal when the producer has less data available.
+        tx_payload = struct.pack("<2B", self.channel_map['download'], 224)
+        return self._txrx_ext_packet(0x27, tx_payload, 0, check_length=False)[1:]
 
     @retries
     def user_fifo_write(self, payload: Union[Iterable, bytes, bytearray, str]):

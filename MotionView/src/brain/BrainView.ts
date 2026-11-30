@@ -7,14 +7,14 @@ import { requiredElement } from "../dom/elements";
 import type { LiveFeature } from "../live/LiveFeature";
 import type { DeviceReading } from "./deviceTelemetry";
 import {
-  deviceMetrics, graphDevice, graphPrefix, graphRequest, graphUpdate, kinds, appendGraphPoint,
+  deviceMetrics, graphDevice, graphPrefix, graphRequest, graphUpdate, kinds, storeReading,
   type GraphRequest, type GraphUpdate, type Metric, type Point,
 } from "./graphTelemetry";
 import "./brain.css";
 
 const presentTimeoutMs = 3000;
 const sampleTimeoutMs = 700;
-type Series = { points: Point[]; receivedAt: number };
+type Series = { points: Point[]; receivedAt: number; revision: number };
 type Device = {
   name: string;
   port: number;
@@ -37,7 +37,7 @@ export class BrainView {
   readonly #ready: Promise<unknown>;
   #session = crypto.randomUUID();
   #timer: number | undefined;
-  #resetOnReading = false;
+  readonly #latest = new Map<string, { stamp: number; value: string }>();
   #robotTimeMs = 0;
   readonly #descriptors = new Map<string, HTMLTableRowElement>();
 
@@ -59,9 +59,17 @@ export class BrainView {
     live.events.diagnosticRecord.subscribe(line => {
       const descriptor = parseDescriptor(line);
       if (!descriptor) {
-        const match = /^GT1,\d+,\d+,([\w.-]+),(-?\d+(?:\.\d+)?(?:[eE][+-]?\d+)?)$/.exec(line);
-        const row = match && this.#descriptors.get(match[1]);
-        if (row && Number.isFinite(Number(match![2]))) row.cells[5].textContent = match![2];
+        const match = /^GT1,(\d{1,10}),\d{1,10},([\w.-]{1,47}),(-?\d+(?:\.\d+)?(?:[eE][+-]?\d+)?)$/.exec(line);
+        if (!match) return;
+        const [, rawStamp, topic, value] = match;
+        const stamp = Number(rawStamp);
+        const previous = this.#latest.get(topic);
+        if (stamp > 0xffffffff || !Number.isFinite(Number(value)) ||
+            (previous && ((stamp - previous.stamp) | 0) < 0)) return;
+        if (!previous && this.#latest.size >= 512) this.#latest.delete(this.#latest.keys().next().value!);
+        this.#latest.set(topic, { stamp, value });
+        const row = this.#descriptors.get(topic);
+        if (row && row.cells[5].textContent !== value) row.cells[5].textContent = value;
         return;
       }
       this.receive({ kind: descriptor.kind, port: descriptor.port, metric: "present", timeMs: descriptor.time, value: 1 });
@@ -72,17 +80,18 @@ export class BrainView {
         row = document.createElement("tr");
         this.#descriptors.set(descriptor.topic, row); table.append(row);
       }
-      row.replaceChildren(...[descriptor.topic, `${descriptor.kind} / ${descriptor.port}`, descriptor.type, descriptor.unit, String(descriptor.period), row.cells[5]?.textContent || "—"].map(value => {
-        const cell = document.createElement("td"); cell.textContent = value; return cell;
-      }));
+      const fields = [descriptor.topic, `${descriptor.kind} / ${descriptor.port}`, descriptor.type,
+        descriptor.unit, String(descriptor.period)];
+      for (const [index, field] of fields.entries()) {
+        const cell = row.cells[index] ?? row.insertCell();
+        if (cell.textContent !== field) cell.textContent = field;
+      }
+      if (!row.cells[5]) row.insertCell().textContent = this.#latest.get(descriptor.topic)?.value ?? "—";
     });
     live.events.deviceReading.subscribe(reading => this.receive(reading));
+    live.events.robotRunStarted.subscribe(() => this.reset());
     live.events.streamChanged.subscribe(({ current }) => {
-      if (current === "starting") {
-        this.#resetOnReading = true;
-        this.#descriptors.clear();
-        requiredElement("brainSignals", HTMLElement).replaceChildren();
-      }
+      if (current === "starting") this.reset();
       this.render();
     });
     void this.#ready.catch(error => console.warn("Device graph events unavailable:", error));
@@ -96,20 +105,21 @@ export class BrainView {
     });
   }
 
+  private reset(): void {
+    this.#latest.clear();
+    this.#devices.clear();
+    this.#descriptors.clear();
+    requiredElement("brainSignals", HTMLElement).replaceChildren();
+    this.#list.replaceChildren();
+    this.#session = crypto.randomUUID();
+    this.#robotTimeMs = 0;
+  }
+
   private receive(reading: DeviceReading): void {
     const { kind, port, metric, value, timeMs } = reading;
     if (!Object.hasOwn(kinds, kind)) return;
     const supported = deviceMetrics[kind] ?? [];
     if (metric !== "present" && !supported.includes(metric as Metric)) return;
-    if (this.#resetOnReading) {
-      this.#resetOnReading = false;
-      this.#devices.clear();
-      this.#descriptors.clear();
-      requiredElement("brainSignals", HTMLElement).replaceChildren();
-      this.#list.replaceChildren();
-      this.#session = crypto.randomUUID();
-      this.#robotTimeMs = 0;
-    }
     // Unwrap the robot's 32-bit clock relative to the newest reading.
     const period = 2 ** 32;
     const time = this.#robotTimeMs > 0
@@ -119,17 +129,17 @@ export class BrainView {
     const key = `${kind}:${port}`;
     const now = performance.now();
     const device = this.#devices.get(key) ?? this.addDevice(key, kind, port);
-    device.seenAt = now;
+    device.seenAt = metric === "present" && value === 0 ? -Infinity : now;
     if (metric === "present") return;
     const signal = metric as Metric;
     let series = device.series.get(signal);
     if (!series) {
-      series = { points: [], receivedAt: now };
+      series = { points: [], receivedAt: now, revision: 0 };
       device.series.set(signal, series);
     }
-    if (time / 1000 <= (series.points.at(-1)?.x ?? -Infinity)) return;
-    series.receivedAt = now;
-    appendGraphPoint(series.points, { x: time / 1000, y: value });
+    const result = storeReading(series.points, { x: time / 1000, y: value });
+    if (result === "insert") series.revision++;
+    if (result === "append") series.receivedAt = now;
   }
 
   private addDevice(key: string, kind: string, port: number): Device {
@@ -197,8 +207,9 @@ export class BrainView {
       signals: {},
     };
     for (const [metric, series] of device?.series ?? []) {
-      const after = request.session === this.#session ? request.after[metric] ?? -Infinity : -Infinity;
+      const after = request.session === this.#session && request.revisions?.[metric] === series.revision ? request.after[metric] ?? -Infinity : -Infinity;
       update.signals[metric] = {
+        revision: series.revision,
         points: series.points.filter(point => point.x > after),
         recent: streaming && now - series.receivedAt < sampleTimeoutMs,
       };

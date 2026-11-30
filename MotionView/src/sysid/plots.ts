@@ -1,3 +1,4 @@
+import { chartFont, inspectSamples, sampleTooltip } from "../charts/inspect";
 import Chart from "chart.js/auto";
 import type { ChartDataset } from "chart.js";
 import type { Run } from "./capture";
@@ -10,30 +11,32 @@ const colors = ["#77aaff", "#ffad65"];
 
 export class SysIdPlot {
   readonly #chart: Chart<"line", Point[]>;
+  #timeAxis = true;
   cursor: number | null = null;
 
   constructor(canvas: HTMLCanvasElement, seek: (time: number) => void) {
     this.#chart = new Chart(canvas, {
       type: "line", data: { datasets: [] },
       options: {
+        font: chartFont,
         animation: false, maintainAspectRatio: false, parsing: false,
         interaction: { mode: "nearest", axis: "x", intersect: false },
         scales: {
           x: { type: "linear", ticks: { color: "#b9c4d0" }, title: { display: true, color: "#b9c4d0" } },
           y: { ticks: { color: "#b9c4d0" }, title: { display: true, color: "#b9c4d0" } },
         },
-        plugins: { legend: { labels: { color: "#d9e2ed", boxWidth: 12 } } },
+        plugins: { tooltip: sampleTooltip, legend: { labels: { color: "#d9e2ed", boxWidth: 12 } } },
         onClick: event => {
-          if (event.x != null) {
+          if (this.#timeAxis && event.x != null) {
             const time = this.#chart.scales.x.getValueForPixel(event.x);
             if (time !== undefined) seek(time);
           }
         },
       },
-      plugins: [{
+      plugins: [inspectSamples, {
         id: "sysid-replay-cursor",
         afterDatasetsDraw: chart => {
-          if (this.cursor === null) return;
+          if (!this.#timeAxis || this.cursor === null) return;
           const x = chart.scales.x.getPixelForValue(this.cursor);
           const { left, right, top, bottom } = chart.chartArea;
           if (x < left || x > right) return;
@@ -113,6 +116,8 @@ export class SysIdPlot {
         }
       }
     }
+    this.#timeAxis = kind !== "quasistatic" && kind !== "dynamic";
+    this.#chart.options.interaction!.axis = this.#timeAxis ? "x" : "xy";
     this.#chart.data.datasets = series;
     const { scales } = this.#chart.options;
     scales!.x!.title!.text = x;

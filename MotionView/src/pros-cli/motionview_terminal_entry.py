@@ -52,6 +52,7 @@ def main():
         click.echo("Aborted!")
     except Exception as e:
         logger(__name__).exception(e)
+        sys.exit(1)
 
 
 if __name__ == "__main__":

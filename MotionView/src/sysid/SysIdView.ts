@@ -1,3 +1,4 @@
+import { bindPlotWindow } from "../charts/plotWindow";
 import type { BridgeService } from "../app/BridgeService";
 import { setMode, subscribeMode } from "../app/modeController";
 import { requiredElement } from "../dom/elements";
@@ -121,6 +122,7 @@ export class SysIdView {
   #plot: SysIdPlot | null = null;
 
   constructor(live: LiveEvents, private readonly viewing: ViewingFeature, private readonly bridge: BridgeService) {
+    bindPlotWindow("sysid", [this.#run, this.#channel, this.#kind]);
     this.#mapping = new SignalMappingView((log, mapping, host) => void this.mapSignals(log, mapping, host));
     this.#nt4Button.addEventListener("click", () => {
       if (this.#nt4) this.#nt4.stop();
@@ -512,9 +514,9 @@ export class SysIdView {
     this.#profileButton.disabled = live || this.#busy;
     this.#validationButton.disabled = live || this.#busy;
     this.#import.disabled = live || this.#busy;
-    this.#live.textContent = pros ? "Stop PROS capture" : "Capture PROS";
+    this.#live.textContent = pros ? "Stop capture" : "Capture PROS";
     this.#live.disabled = !pros && (!this.#streaming || this.#busy || this.#nt4 !== null);
-    this.#nt4Button.textContent = this.#nt4 ? "Stop NT4 capture" : "Connect NT4";
+    this.#nt4Button.textContent = this.#nt4 ? "Stop NT4" : "Connect NT4";
     this.#nt4Button.disabled = pros || this.#busy;
     this.#live.title = this.#streaming ? "" : "Start the robot stream first";
     this.#download.hidden = live || (!lines.length && !mapped);
@@ -544,7 +546,7 @@ export class SysIdView {
     this.#fit.disabled = live || this.#busy || !capture.count;
     this.#save.disabled = live || this.#busy || ![...this.#fits.values()].some(fit => canSimulate(fit.gains));
     this.#compare.disabled = live || this.#busy || !capture.count || !Object.keys(this.#saved).length;
-    this.#savedLabel.textContent = Object.keys(this.#saved).length ? "Saved gains available" : "No saved gains";
+    this.#savedLabel.textContent = Object.keys(this.#saved).length ? "Gains saved" : "No saved gains";
     this.#replay.hidden = training || !run || run.excluded;
     this.#mappedPoses.hidden = capture.poses.length < 2;
     this.#mappedPoses.disabled = live || this.#busy;

@@ -24,6 +24,7 @@ export class MotionViewDocumentSerializer {
   savedPaths(): string {
     return JSON.stringify({
       ...this.app.legacyPlanningData,
+      meta: this.app.viewing.data.metadata,
       "robot-path": this.app.viewing.data.poses.map((pose) => ({
         t: pose.t ?? null,
         x: pose.x,
@@ -123,7 +124,7 @@ export class MotionViewDocumentSerializer {
         second: "2-digit",
       }).format(new Date()),
       AppVersion: this.app.version,
-      Creator: "MotionView",
+      Creator: "Guantrace",
       PathName: pathName,
       Stats: {
         PoseCount: poses.length,

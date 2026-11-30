@@ -130,26 +130,32 @@ export class LiveConnection {
           }
           if (line.startsWith("[UI] terminal exited"))
             void this.stream.remoteExit();
-          if (line.startsWith("GTD1,") || line.startsWith("GTE1,")) {
+          if (line.startsWith("GTD1,") || /^GTE[12],/.test(line)) {
             this.events.diagnosticRecord.emit(line);
             return;
           }
-          if (line.startsWith("GT1,")) this.events.diagnosticRecord.emit(line);
-          const device = parseDeviceReading(line);
+          const sysId = line.startsWith(SYSID_TAG);
+          const numericLine = sysId ? line.slice(SYSID_TAG.length) : line;
+          const numeric = numericLine.startsWith(DRIVE_LAB_TAG);
+          if (numeric) this.events.diagnosticRecord.emit(numericLine);
+          const device = parseDeviceReading(numericLine);
           if (device) this.events.deviceReading.emit(device);
-          const tagged = this.parser.classify(line, device);
-          if (device && !tagged) return;
-          if (line.startsWith(SYSID_TAG) || (!tagged && line.startsWith(DRIVE_LAB_TAG))) {
+          if (sysId || (numeric && !device && /^GT1,\d+,\d+,(?:sysid\.|robot\.battery_volts,)/.test(numericLine))) {
             this.events.sysIdBatch.emit(line);
-            return;
+            if (!numeric) return;
           }
+          const tagged = this.parser.classify(numeric ? numericLine : line, device);
           if (tagged) {
             const anchor = this.parser.timestampAnchor(tagged);
+            if (anchor?.startsNewRun) {
+              this.events.diagnosticRecord.emit(tagged);
+              this.events.robotRunStarted.emit();
+            }
             if (anchor)
               this.session.observeTimestamp(anchor.timestampMs, anchor.startsNewRun);
             this.session.pending.push(tagged);
           }
-          if (device) return;
+          if (device || numeric) return;
           const parsedWaypoint = tagged.startsWith("[WPOINT],")
             ? this.parser.parseWaypointLine(tagged)
             : null;

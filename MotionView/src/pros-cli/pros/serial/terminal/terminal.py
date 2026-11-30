@@ -235,9 +235,11 @@ class Terminal(object):
             except Exception as e:
                 logger(__name__).exception(e)
         
+        consecutive_timeouts = 0
         while not self.alive.is_set() and self._reader_alive:
             try:
                 data = self.device.read()
+                consecutive_timeouts = 0
                 if not data:
                     time.sleep(0.01)
                     continue
@@ -263,6 +265,14 @@ class Terminal(object):
                     text = "{}".format(decode_bytes_to_str(data[1]))
                 
                 self.console.write(text)
+
+            except TimeoutError as e:
+                consecutive_timeouts += 1
+                if consecutive_timeouts < 3:
+                    continue
+                self._report_disconnect(f"Controller stopped responding: {e}")
+                self.stop()
+                break
 
             except (OSError, AssertionError) as e:
                 # In MotionView raw-stream mode these errors usually indicate a

@@ -21,13 +21,13 @@
 .sysidPanel button, .sysidPanel select, .sysidPanel input[type="number"] {
   font: inherit;
   color: inherit;
-  background: #242b38;
-  border: 1px solid #4a5569;
+  background: var(--surface-raised);
+  border: 1px solid var(--control-line);
   border-radius: 6px;
   padding: 5px 8px;
 }
 .sysidPanel button:disabled { opacity: .5; }
-.sysidPanel button[aria-pressed="true"] { border-color: #8eb8ff; }
+.sysidPanel button[aria-pressed="true"] { border-color: var(--accent); }
 .sysidPanel input[type="number"] { width: 95px; }
 .sysidPanel .sysidPlot {
   flex: 1 0 clamp(200px, 40dvh, 360px);
@@ -38,15 +38,15 @@
 .sysidPanel .sysidMetrics { display: flex; flex-wrap: wrap; gap: 8px; }
 .sysidPanel .sysidMetrics > div {
   flex: 1 1 210px;
-  background: #202631;
-  border: 1px solid #394252;
+  background: var(--panel);
+  border: 1px solid var(--line);
   border-radius: 6px;
   padding: 8px;
 }
 .sysidPanel .sysidError { color: #ffd0ae; }
 
 .sysidPanel form {
-  border: 1px solid #424956;
+  border: 1px solid var(--line);
   border-radius: 6px;
   padding: 8px;
 }
@@ -54,8 +54,8 @@
 .sysidPanel form input[type="text"] {
   font: inherit;
   color: inherit;
-  background: #242b38;
-  border: 1px solid #4a5569;
+  background: var(--surface-raised);
+  border: 1px solid var(--control-line);
   border-radius: 6px;
   padding: 5px 8px;
 }
@@ -72,3 +72,32 @@
 #ekfPanel .sysidPlot { height: clamp(220px, 40dvh, 360px); }
 #ekfPanel summary { cursor: pointer; font-weight: 600; }
 #ekfStream { align-self: flex-start; }
+
+.sysidPanel, .analysisWindow { font: 400 14px/1.5 var(--analysis-font); }
+.sysidPanel h1, .analysisWindow h1 { font-size: 22px; line-height: 1.25; font-weight: 650; }
+.sysidPanel h3 { font-size: 16px; }
+.sysidPanel :is(button,select) { min-height: 34px; }
+.analysisWindow {
+  box-sizing: border-box;
+  height: 100dvh;
+  margin: 0;
+  padding: 20px;
+  background: var(--bg);
+  color: var(--text);
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+.analysisWindow h1, .analysisWindow p { margin: 0; }
+.analysisWindow p { margin-top: 4px; color: var(--muted); }
+.analysisWindow main { flex: 1; min-height: 0; position: relative; }
+
+.analysisHeading { display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; }
+.sysidPanel .analysisModes { display: inline-flex; align-self: flex-start; gap: 2px; padding: 2px; border: 1px solid var(--line); border-radius: 8px; }
+.sysidPanel .analysisModes button { background: transparent; border-color: transparent; }
+.sysidPanel .analysisModes button[aria-pressed="true"] { background: var(--surface-selected); color: var(--accent); font-weight: 600; }
+.sysidPanel .plotControls { border-top: 1px solid var(--line); padding-top: 10px; }
+.sysidPanel button:enabled { cursor: pointer; }
+.sysidPanel button:enabled:hover { background-color: var(--surface-hover); }
+.sysidPanel button:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
+#ekfWindowStatus:empty, #sysidWindowStatus:empty, #ekfSaveStatus:empty { display: none; }

@@ -4,7 +4,8 @@
 <head>
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width,initial-scale=1" />
-  <title>MotionView Visualizer</title>
+  <title>Guantrace</title>
+  <link rel="icon" type="image/svg+xml" href="./assets/guantrace.svg" />
   <link rel="stylesheet" href="./styles.css" />
   <script type="module" src="./main.ts"></script>
 </head>
@@ -16,6 +17,19 @@
     <input id="customFieldImageFile" type="file" accept=".png,.jpg,.jpeg,.gif,.webp,.bmp" style="display:none" />
     <div class="topBarContent">
       <div class="topBarLeft">
+        <div class="topBarControlGroup" aria-label="File controls">
+          <button id="btnFile" class="iconBtn" title="Open recorded run">
+            <svg width="16" height="16" aria-hidden="true">
+              <use href="./assets/svg/viewing/fileOpen.svg#icon-fileOpen" style="color: currentColor"></use>
+            </svg>
+            <span>Open run</span>
+          </button>
+          <button id="btnExport" class="iconBtn" title="Export recorded run">
+            <svg width="18" height="18">
+              <use href="./assets/svg/export/exportPath.svg#icon-exportPath" style="color: #ffffff"></use>
+            </svg>
+          </button>
+        </div>
         <div class="topBarControlGroup" aria-label="Field controls">
           <button id="btnFit" class="iconBtn" title="Fit field">
             <svg width="12" height="12">
@@ -24,19 +38,7 @@
           </button>
           <button class="iconBtn" id="btnClearField" title="Clear field">
             <svg width="17" height="17">
-              <use href="./assets/svg/common/clear.svg#icon-clear" style="color: #ff0000"></use>
-            </svg>
-          </button>
-        </div>
-        <div class="topBarControlGroup" aria-label="File controls">
-          <button id="btnFile" class="iconBtn" title="Open recorded run">
-            <svg width="22" height="22">
-              <use href="./assets/svg/viewing/fileOpen.svg#icon-fileOpen" style="color: #c8c8c8"></use>
-            </svg>
-          </button>
-          <button id="btnExport" class="iconBtn" title="Export recorded run">
-            <svg width="18" height="18">
-              <use href="./assets/svg/export/exportPath.svg#icon-exportPath" style="color: #ffffff"></use>
+              <use href="./assets/svg/common/clear.svg#icon-clear" style="color: #ef9595"></use>
             </svg>
           </button>
         </div>
@@ -116,17 +118,30 @@
   </section>
 
   <section id="ekfPanel" class="sysidPanel" role="tabpanel" aria-labelledby="modeEkf" hidden>
-      <h1>EKF diagnostics</h1>
-      <button id="ekfStream" type="button">Start stream</button>
-      <div class="sysidRow">
-        <label>Measurement <select id="ekfSource" aria-label="EKF measurement"></select></label>
-        <label>Plot <select id="ekfKind"><option value="innovation">Innovation ±3σ</option><option value="nis">NIS</option><option value="acf">Autocorrelation</option><option value="gain">Kalman gain</option></select></label>
-        <button id="ekfPause" type="button">Pause</button>
-        <button id="ekfClear" type="button">Clear EKF</button>
-        <button id="ekfImport" type="button">Import EKF log</button>
-        <input id="ekfFile" type="file" accept=".gt1,.log,.txt" hidden />
-        <button id="ekfExport" type="button">Save EKF log</button>
+      <div class="analysisHeading">
+        <h1>EKF diagnostics</h1>
+        <button id="ekfStream" type="button">Start stream</button>
       </div>
+      <div class="sysidRow" role="group" aria-label="EKF data">
+        <button id="ekfImport" type="button">Import log</button>
+        <input id="ekfFile" type="file" accept=".gt,.gt1,.json,.log,.txt" hidden />
+        <button id="ekfExport" type="button">Save log</button>
+        <button id="ekfSaveResults" type="button" title="Save statistics and readings as JSON">Save results</button>
+        <button id="ekfClear" type="button" title="Clear collected EKF readings">Clear data</button>
+      </div>
+      <output id="ekfSaveStatus" aria-live="polite"></output>
+      <table class="ekfSensors">
+        <caption>DriveLab EKF sensors</caption>
+        <thead><tr><th>Sensor</th><th>Port</th><th>Latest raw reading</th><th>Innovation rows</th><th>Last range fusion</th></tr></thead>
+        <tbody id="ekfSensors"></tbody>
+      </table>
+      <div class="sysidRow plotControls" role="group" aria-label="EKF graph">
+        <label>Innovation source <select id="ekfSource" aria-label="Innovation source"></select></label>
+        <label>Plot <select id="ekfKind"><option value="innovation">Innovation ±3σ</option><option value="nis">NIS</option><option value="acf">Autocorrelation</option><option value="gain">Kalman gain</option></select></label>
+        <button id="ekfPause" type="button" title="Pause or resume graph updates">Pause</button>
+        <button id="ekfPopout" type="button" title="Open a graph snapshot in a new window">Pop out <span aria-hidden="true">↗</span></button>
+      </div>
+      <span id="ekfWindowStatus" role="status"></span>
       <p id="ekfStatus" role="status">Start the robot stream to receive EKF updates.</p>
       <div class="sysidPlot"><canvas id="ekfCanvas" role="img" aria-label="EKF consistency plot"></canvas></div>
       <p id="ekfMetrics"></p>
@@ -136,13 +151,16 @@
   </section>
 
   <section id="sysidPanel" class="sysidPanel" role="tabpanel" aria-labelledby="modeSysId" hidden>
-    <h1>Drivetrain SysId</h1>
-
-    <div class="sysidRow">
+    <div class="analysisHeading">
+      <h1>Drivetrain SysId</h1>
       <button id="sysidStream" type="button">Start stream</button>
+    </div>
+    <div class="analysisModes" role="group" aria-label="Analysis mode">
       <button id="sysidProfile" aria-pressed="true">Profile</button>
       <button id="sysidValidation" aria-pressed="false">Validate</button>
-      <button id="sysidImport">Import capture</button>
+    </div>
+    <div class="sysidRow" role="group" aria-label="Capture controls">
+      <button id="sysidImport">Import</button>
       <input id="sysidFile" type="file" accept=".csv,.jsonl,.ndjson,.log,.txt,.wpilog,.gt1" hidden />
       <button id="sysidLive">Capture PROS</button>
       <button id="sysidNt4">Connect NT4</button>
@@ -165,7 +183,7 @@
     </form>
     <p id="sysidSource">Import a guanid CSV or capture live robot telemetry.</p>
     <p id="sysidMessage" class="sysidError" role="status"></p>
-    <div class="sysidRow">
+    <div class="sysidRow plotControls" role="group" aria-label="SysId graph">
       <label>Run <select id="sysidRun"></select></label>
       <label>Channel <select id="sysidChannel"></select></label>
       <label>Plot <select id="sysidPlotKind">
@@ -177,6 +195,8 @@
         <option value="residual">Voltage residual</option>
         <option value="simulation">Velocity simulation</option>
       </select></label>
+      <button id="sysidPopout" type="button" title="Open a graph snapshot in a new window">Pop out <span aria-hidden="true">↗</span></button>
+      <span id="sysidWindowStatus" role="status"></span>
       <label><input id="sysidExclude" type="checkbox" /> Exclude run</label>
     </div>
     <p id="sysidHealth"></p>
@@ -184,18 +204,18 @@
     <div class="sysidRow">
       <button id="sysidFit">Fit gains</button>
       <button id="sysidSave">Save gains</button>
-      <button id="sysidCompare" hidden>Compare with saved gains</button>
+      <button id="sysidCompare" hidden>Compare gains</button>
       <span id="sysidSaved"></span>
     </div>
     <div id="sysidMetrics" class="sysidMetrics"></div>
     <details id="sysidReplay" hidden>
-      <summary>Sync with field replay</summary>
+      <summary>Field replay</summary>
       <div class="sysidRow">
         <label>Replay offset (ms) <input id="sysidOffset" type="number" value="0" step="any" /></label>
         <button id="sysidLink">Link replay</button>
-        <button id="sysidMappedPoses" hidden>Open mapped pose route</button>
+        <button id="sysidMappedPoses" hidden>Open pose route</button>
         <label>Robot time (s) <input id="sysidSeek" type="number" step="any" disabled /></label>
-        <button id="sysidGo" disabled>Seek</button>
+        <button id="sysidGo" disabled>Go to time</button>
       </div>
       <p id="sysidReplayStatus">Open the matching route in Viewing, then link its timeline.</p>
     </details>
@@ -205,20 +225,18 @@
     <div class="modalBackdrop"></div>
     <div class="modalCard" role="dialog" aria-modal="true" aria-labelledby="helpTitle">
       <div class="modalHeader">
-        <div id="helpTitle" style="font-weight:900;font-size:16px">MotionView
-          — Help</div>
+        <div id="helpTitle" style="font-weight:900;font-size:16px">Guantrace Help</div>
         <button id="btnHelpClose" class="iconBtn" title="Close">✕</button>
       </div>
       <div class="modalBody" style="margin: none">
-        MotionView is a PROS Live viewer that allows you to compare timings,
-        adjust routes, and view your robot live, all in once place.
+        Replay recorded runs, compare timings, and stream robot telemetry from PROS.
         <p>
           <span></span>
-          <a href="https://github.com/lewispinstein-hue/MotionView/" target="_blank"
+          <a href="https://github.com/RandomPerson5571/guantrace" target="_blank"
             rel="noopener noreferrer">GitHub</a>
           <span> • </span>
           <a href="https://lewispinstein-hue.github.io/MotionView/Home" target="_blank"
-            rel="noopener noreferrer">Docs</a>
+            rel="noopener noreferrer">MotionView docs</a>
         </p>
 
         <div style="margin-top:10px">
@@ -264,7 +282,7 @@
         <fieldset class="feedbackGroup">
           <legend>Product <span aria-hidden="true">*</span></legend>
           <div class="feedbackTags" role="group" aria-label="Product">
-            <button type="button" class="feedbackTag" data-feedback-product="motionview" aria-pressed="false">MotionView</button>
+            <button type="button" class="feedbackTag" data-feedback-product="motionview" aria-pressed="false">Guantrace</button>
             <button type="button" class="feedbackTag" data-feedback-product="mvlib" aria-pressed="false">MVLib</button>
           </div>
         </fieldset>
@@ -316,7 +334,7 @@
       <div class="modalHeader">
         <div class="modalHeaderContent">
           <div id="settingsTitle" class="settingsMainTitle">Settings</div>
-          <div class="settingsSubtitle">Configure your MotionView
+          <div class="settingsSubtitle">Configure your Guantrace
             experience</div>
         </div>
         <button id="btnSettingsClose" class="iconBtn closeBtn" title="Close">✕</button>
@@ -555,7 +573,7 @@
         <div class="divider" style="margin:10px 0;"></div>
 
         <!-- Privacy Section -->
-        <div class="settingsSection settingsGroup" title="Choose whether MotionView may send usage analytics.">
+        <div class="settingsSection settingsGroup" title="Choose whether Guantrace may send usage analytics.">
           <div class="settingsGroupHeader">
             <div class="settingsGroupIcon">🔒</div>
             <div class="settingsGroupTitle">Privacy</div>
@@ -762,7 +780,7 @@
         <div class="modalHeader">
           <div class="modalHeaderContent">
             <div id="exportTitle" class="settingsMainTitle">Export</div>
-            <div class="settingsSubtitle">Export the current MotionView
+            <div class="settingsSubtitle">Export the current Guantrace
               path</div>
           </div>
           <button id="btnExportClose" class="iconBtn closeBtn" title="Close">✕</button>
@@ -792,7 +810,7 @@
                 <label class="fieldLabel" for="exportFilename">Filename</label>
                 <label class="settingsDescription" for="exportFilename">Enter only the filename</label>
                 <div class="exportFilenameRow">
-                  <input id="exportFilename" type="text" class="settingsInput" placeholder="motionview-path"
+                  <input id="exportFilename" type="text" class="settingsInput" placeholder="guantrace-path"
                     autocomplete="off" spellcheck="false" />
                 </div>
                 <div id="exportFilenameHint" class="muted exportHint">Only

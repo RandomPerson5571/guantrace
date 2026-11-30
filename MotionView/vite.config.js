@@ -25,6 +25,7 @@ export default defineConfig(({ mode }) => ({
     rollupOptions: {
       input: {
         main: resolve(__dirname, "src/index.html"),
+        analysisGraph: resolve(__dirname, "src/analysis-graph.html"),
         brainGraph: resolve(__dirname, "src/brain-graph.html"),
       },
     },

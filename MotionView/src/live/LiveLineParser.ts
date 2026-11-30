@@ -149,6 +149,15 @@ export class LiveLineParser {
       const label = `Motor ${port} ${power ? "power (W)" : "velocity (RPM)"}`;
       return formatCsvLine(["[WATCH]", timeMs, "INFO", id, label, value]);
     }
+    // DriveLab numeric channels use their topic as a stable Watch label.
+    const sample = /^GT1,(\d{1,10}),(\d{1,10}),([\w.-]{1,47}),(-?\d+(?:\.\d+)?(?:[eE][+-]?\d+)?)$/.exec(line);
+    if (sample && reading?.metric !== "present") {
+      const [, stamp, sequence, topic, value] = sample;
+      if (Number(stamp) <= 0xffff_ffff && Number(sequence) <= 0xffff_ffff &&
+          Number.isFinite(Number(value))) {
+        return formatCsvLine(["[WATCH]", stamp, "INFO", topic, value]);
+      }
+    }
     return stripToTag(line);
   }
 

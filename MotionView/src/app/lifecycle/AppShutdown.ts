@@ -102,7 +102,7 @@ export class AppShutdown {
       await this.app.finalizeExit({ uptime: Number(seconds.toFixed(2)) });
     } catch (error) {
       console.error("Failed to finalize app quit:", error);
-      this.app.core.status.setStatus("Could not save the shutdown backup. MotionView is still open; close it again to retry.");
+      this.app.core.status.setStatus("Could not save the shutdown backup. Guantrace is still open; close it again to retry.");
     }
   }
 }

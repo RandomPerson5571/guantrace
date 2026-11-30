@@ -196,7 +196,11 @@ export async function runLiveShutdownRegressions(server) {
       ];
       fixture.send(telemetry);
       assert.deepEqual(sysId, telemetry);
-      assert.equal(fixture.stream.pendingLineCount, 0);
+      assert.equal(fixture.stream.pendingLineCount, 2);
+      fixture.send([
+        "[POSE],23,1,2,90,12,13",
+        "GT1,23,44,tune.position_in,1.25",
+      ]);
       const motors = [
         "GT1,22,43,drive.motor.3.rpm,-120.5",
         "GT1,22,44,drive.motor.3.power_w,8.75",
@@ -210,6 +214,7 @@ export async function runLiveShutdownRegressions(server) {
         "GT1,122,58,drive.motor.3.power_w,0",
         "GT1,122,59,device.distance.18.distance_mm,155",
         "GT1,222,60,drive.motor.1.rpm,-0",
+        "GT1,223,63,drive.motor.1.temperature_c,31.5",
         "GT1,322,61,drive.motor.1.rpm,-58.6",
         "GT1,422,62,drive.motor.1.rpm,0",
       ]);
@@ -222,23 +227,29 @@ export async function runLiveShutdownRegressions(server) {
         ["motor", 3, "power_w", 0],
         ["distance", 18, "distance_mm", 155],
         ["motor", 1, "rpm", 0],
+        ["motor", 1, "temperature_c", 31.5],
         ["motor", 1, "rpm", -58.6],
         ["motor", 1, "rpm", 0],
       ]);
       await fixture.stream.stop();
       const watches = fixture.viewing.data.watches;
       assert.deepEqual(watches.map(({ t, label, value }) => [t, label, value]), [
+        [21, "sysid.left.volts", "3.25"],
+        [21, "sysid.profile", "1"],
         [22, "Motor 3 velocity (RPM)", "-120.5"],
         [22, "Motor 3 power (W)", "8.75"],
+        [23, "tune.position_in", "1.25"],
         [122, "Motor 3 velocity (RPM)", "-131"],
         [122, "Motor 3 power (W)", "0"],
+        [122, "device.distance.18.distance_mm", "155"],
         [222, "Motor 1 velocity (RPM)", "0"],
+        [223, "drive.motor.1.temperature_c", "31.5"],
         [322, "Motor 1 velocity (RPM)", "-58.6"],
         [422, "Motor 1 velocity (RPM)", "0"],
       ]);
-      assert.equal(watches[0].id, watches[2].id);
-      assert.notEqual(watches[0].id, watches[1].id);
-      assert.equal(fixture.viewing.data.poses.length, 0);
+      assert.equal(watches[2].id, watches[5].id);
+      assert.notEqual(watches[2].id, watches[3].id);
+      assert.deepEqual(fixture.viewing.data.poses.map(({ x, y, theta }) => [x, y, theta]), [[1, 2, 90]]);
       fixture.send(telemetry);
       assert.deepEqual(sysId, telemetry);
       scenarios += 1;

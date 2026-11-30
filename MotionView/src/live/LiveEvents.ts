@@ -17,6 +17,7 @@ export class LiveEvents {
   readonly preferencesChanged = new TypedEvent<LivePreferencesChangedEvent>();
   readonly diagnosticRecord = new TypedEvent<string>();
   readonly sysIdBatch = new TypedEvent<string>();
+  readonly robotRunStarted = new TypedEvent<void>();
   readonly deviceReading = new TypedEvent<DeviceReading>();
   readonly consoleChanged = new TypedEvent<LiveConsoleEvent>();
   readonly batchAccepted = new TypedEvent<LiveBatchAcceptedEvent>();

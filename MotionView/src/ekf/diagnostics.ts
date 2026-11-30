@@ -1,18 +1,64 @@
 export interface Innovation {
   time: number; epoch: number; sequence: number; source: number;
   residual: number; variance: number; accepted: boolean; gain: number[];
+  pose?: { x_m: number; y_m: number; heading_rad: number };
 }
 const uint = (n: number) => Number.isInteger(n) && n >= 0 && n <= 0xffffffff;
+const ekfTopic = /^(?:(?:pose|ekf|log)\.[\w.-]+|device\.(?:imu|rotation|distance)\.\d+\.[\w.-]+|drive\.(?:angular_)?(?:velocity|acceleration)_[\w]+)$/;
+export function isEkfTopic(topic: string) { return ekfTopic.test(topic); }
+
+export function parseEkfReading(line: string) {
+  const sample = /^GT1,(\d+),(\d+),([^,]+),([^,]+)$/.exec(line);
+  if (!sample || !isEkfTopic(sample[3]) || !sample[4].trim()) return null;
+  const timeMs = Number(sample[1]), sequence = Number(sample[2]), value = Number(sample[4]);
+  return uint(timeMs) && uint(sequence) && Number.isFinite(value) ? { timeMs, sequence, topic: sample[3], value } : null;
+}
+// DriveLab wiring. Raw device samples and scalar EKF corrections are separate streams.
+const driveLabSensors = [
+  { name: "Odom pod", port: 3, topic: "device.rotation.3.position_deg", unit: "°", source: null },
+  { name: "IMU", port: 19, topic: "device.imu.19.rotation_deg", unit: "°", source: 0 },
+  ...([["Front", 18], ["Back", 15], ["Left", 1], ["Right", 17]] as const).map(([side, port]) => ({
+    name: side + " distance", port, topic: `device.distance.${port}.distance_mm`, unit: "mm", source: port + 2,
+  })),
+];
+
+export function driveLabSensorSummary(
+  samples: readonly { reading: NonNullable<ReturnType<typeof parseEkfReading>> }[],
+  innovations: readonly Innovation[],
+) {
+  const latest = new Map(samples.map(({ reading }) => [reading.topic, reading]));
+  const counts = new Map<number, number>();
+  for (const row of innovations) counts.set(row.source, (counts.get(row.source) ?? 0) + 1);
+  const podComparisons = innovations.filter(row => row.source >= 25).length;
+  return driveLabSensors.map(sensor => {
+    const outcome = latest.get(`ekf.distance.${sensor.port}.valid`);
+    return {
+      ...sensor, reading: latest.get(sensor.topic), updates: sensor.source === null ? (podComparisons || null) : counts.get(sensor.source) ?? 0,
+      lastFusion: outcome ? (outcome.value === 1 ? "Applied" : "Skipped") : undefined,
+    };
+  });
+}
+
 export function parseInnovation(line: string): Innovation | null {
   const fields = line.trim().split(",");
-  if (fields.length !== 14 || fields[0] !== "GTE1" || fields.slice(1).some(v => !v.trim())) return null;
-  const [time, epoch, sequence, source, residual, variance, accepted, ...gain] = fields.slice(1).map(Number);
-  if (![time, epoch, sequence].every(uint) || !Number.isInteger(source) || source < 0 || source > 23 ||
-      ![residual, variance, ...gain].every(Number.isFinite) || variance <= 0 ||
+  const poseOnly = fields[0] === "GTE2";
+  if (poseOnly ? fields.length !== 14 : fields[0] !== "GTE1" || ![14, 17].includes(fields.length)) return null;
+  if (fields.slice(1).some(v => !v.trim())) return null;
+  const [time, epoch, sequence, source, residual, variance, accepted, ...values] = fields.slice(1).map(Number);
+  const gain = values.slice(0, poseOnly ? 3 : 6);
+  if (![time, epoch, sequence].every(uint) || !Number.isInteger(source) || source < 0 || (source > 23 && !(poseOnly && source >= 25 && source <= 45)) ||
+      ![residual, variance, ...values].every(Number.isFinite) || variance <= 0 ||
       !Number.isFinite(residual * residual / variance) || (accepted !== 0 && accepted !== 1)) return null;
-  return { time, epoch, sequence, source, residual, variance, accepted: accepted === 1, gain };
+  const row: Innovation = { time, epoch, sequence, source, residual, variance, accepted: accepted === 1, gain };
+  if (poseOnly || fields.length === 17) {
+    const [x_m, y_m, heading_rad] = values.slice(gain.length);
+    if (source >= 25) row.gain = [];
+    row.pose = { x_m, y_m, heading_rad };
+  }
+  return row;
 }
 export function sourceName(source: number): string {
+  if (source >= 25) return `Odom pod vs distance · port ${source - 24} (m)`;
   return source === 0 ? "IMU heading (rad)" : source === 1 ? "Gyro bias (rad/s)" : `Distance · port ${source - 2} (m)`;
 }
 // Lanczos log-gamma and regularized lower incomplete gamma. Invert by bisection.
@@ -61,12 +107,14 @@ export function consistency(rows: readonly Innovation[]) {
   if (!rows.length) return null;
   const n = rows.length;
   const normalized = rows.map(row => row.residual / Math.sqrt(row.variance));
-  const mean = normalized.reduce((a, b) => a + b / n, 0);
-  const centered = normalized.map(v => v - mean);
+  const offset = normalized[0];
+  const meanDelta = normalized.reduce((sum, v) => sum + (v - offset) / n, 0);
+  const mean = offset + meanDelta;
+  const centered = normalized.map(v => (v - offset) - meanDelta);
   const energy = centered.reduce((sum, v) => sum + v * v, 0);
   const acf = Array.from({ length: Math.min(40, n - 1) }, (_, index) => {
     const lag = index + 1;
-    return { x: lag, y: energy > 1e-20 ? centered.slice(lag).reduce((sum, v, i) => sum + v * centered[i], 0) / energy : null };
+    return { x: lag, y: energy > 0 ? centered.slice(lag).reduce((sum, v, i) => sum + v * centered[i], 0) / energy : null };
   });
   const lower = chiSquareQuantile(0.025, 1), upper = chiSquareQuantile(0.975, 1);
   const nis = normalized.map(v => v * v);

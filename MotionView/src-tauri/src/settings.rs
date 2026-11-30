@@ -268,7 +268,7 @@ fn approved_image_path(app: &AppHandle, path: String) -> Result<PathBuf, String>
         .filter_map(|root| root.as_ref().ok()?.canonicalize().ok())
         .any(|root| is_within(&path, &root));
     if !approved {
-        return Err("image path is outside MotionView-managed directories".into());
+        return Err("image path is outside Guantrace-managed directories".into());
     }
 
     if !is_supported_image_mime(mime_from_ext(&path)) {

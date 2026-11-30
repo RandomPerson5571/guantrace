@@ -34,7 +34,8 @@ class V5WirelessPort(BasePort):
 
     def read(self, n_bytes: int = 0) -> bytes:
         if n_bytes <= 0:
-            self.buffer.extend(self.device.user_fifo_read())
+            if not self.buffer:
+                return self.device.user_fifo_read()
             ret = bytes(self.buffer)
             self.buffer = bytearray()
             return ret

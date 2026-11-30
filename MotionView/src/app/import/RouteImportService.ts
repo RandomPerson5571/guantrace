@@ -126,7 +126,7 @@ export class RouteImportService {
       return null;
     }
     if (fileSize > MAX_IMPORT_BYTES) {
-      window.alert("File is too large. MotionView imports files up to 32 MB.");
+      window.alert("File is too large. Guantrace imports files up to 32 MB.");
       this.app.core.status.setStatus("File is too large to import.");
       return null;
     }

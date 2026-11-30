@@ -1,4 +1,4 @@
-# MotionView 
+# Guantrace
 
 <table style="border-collapse: separate; border-spacing: 0; border: 1px solid #d0d7de; border-radius: 6px; width: auto; font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif;">
   <tr>
@@ -16,14 +16,14 @@
 </table>
 
 <p align="center">
-    <img src="assets/Logo.png" alt="MotionView Logo" width="180" />
+    <img src="MotionView/src/assets/guantrace.svg" alt="Guantrace icon" width="180" />
 </p>
 
-MotionView's creation was inspired by other visualizers such as [Grafana](https://github.com/UZ9/pros-grafana-cli) and [Graphy](https://github.com/jazonshou/Graphy). Our goal was to create a high-performance versatile VRC dashboard that is packed full of features, easy to use, and easy to understand.
+Guantrace builds on MotionView, which was inspired by other visualizers such as [Grafana](https://github.com/UZ9/pros-grafana-cli) and [Graphy](https://github.com/jazonshou/Graphy). Our goal was to create a high-performance versatile VRC dashboard that is packed full of features, easy to use, and easy to understand.
 
 <hr><br>
 
-**MotionView is a high-speed telemetry dashboard and live visualizer for VEX PROS teams.** It turns a raw stream of terminal numbers into a highly visual, actionable representation of your robot's behavior. Stop guessing why your robot is failing, and start seeing it.
+**Guantrace is a high-speed telemetry dashboard and live visualizer for VEX PROS teams.** It turns a raw stream of terminal numbers into a highly visual, actionable representation of your robot's behavior. Stop guessing why your robot is failing, and start seeing it.
 
 <p align="center">
     <img src="assets/ViewingHypermode.png" alt="MotionView Dashboard" width="800" />
@@ -37,13 +37,13 @@ MotionView's creation was inspired by other visualizers such as [Grafana](https:
 - **Events are synced:** Click on an event to see exactly where and what the robot was doing at that time.
 
 ## Quick Start
-1. **Download:** Grab the latest release for your OS from the [Releases Page](https://github.com/lewispinstein-hue/MotionView/releases).
-2. **Demo:** In older versions (v1.2.0 and earlier, newer versions have a built-in demo), download the [`Example Route`](MotionView_Example.json), press `Cmd + O` in MotionView to open it, and press `Space` to watch a recorded run (Note this is a VEX Pushback run, as the current season is still to early for an actual Override demo).
+1. **Download:** Grab the latest release for your OS from the [Guantrace releases](https://github.com/RandomPerson5571/guantrace/releases).
+2. **Demo:** In older versions (v1.2.0 and earlier, newer versions have a built-in demo), download the [`Example Route`](MotionView_Example.json), press `Cmd + O` in Guantrace to open it, and press `Space` to watch a recorded run (Note this is a VEX Pushback run, as the current season is still to early for an actual Override demo).
 3. **Connect your Robot:** Install [MVLib](MVLib/README.md) into your PROS project to start streaming your own live data.
 
 ## Send feedback directly through the app
 Open the help menu (the `?` in the top left corner) and select "Send Feedback" in the bottom right corner.
-Anything helps! We're always looking for ways to improve MotionView.
+Anything helps! We're always looking for ways to improve Guantrace.
 
 ## Docs
 

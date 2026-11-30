@@ -1,6 +1,6 @@
 {
   "$schema": "https://schema.tauri.app",
-  "productName": "MotionView",
+  "productName": "Guantrace",
   "version": "1.4.0",
   "identifier": "com.motionview.motionview",
   "build": {
@@ -13,11 +13,11 @@
     "withGlobalTauri": true,
     "windows": [
       {
-        "title": "MotionView",
+        "title": "Guantrace",
+        "theme": "Dark",
         "width": 800,
         "height": 600,
         "additionalBrowserArgs": "--force-color-profile=srgb"
-
       }
     ],
     "security": {

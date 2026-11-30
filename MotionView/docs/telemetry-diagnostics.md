@@ -1,12 +1,12 @@
 # Telemetry diagnostics
 
 The firmware's service task writes ordered device declarations (`GTD1`), numeric
-samples (`GT1`), and complete EKF scalar updates (`GTE1`). The PROS terminal passes
+samples (`GT1`), and complete EKF scalar updates (`GTE2`). The PROS terminal passes
 text records to the Python bridge. Its bounded broadcast queue batches adjacent
 telemetry without moving records across control messages. LiveConnection routes
 specifications/EKF updates to diagnostics and preserves existing device, watch,
-and SysId routing. Queue overflow is reported in the terminal; EKF sequence gaps
-are counted in the diagnostic view.
+and SysId routing. The pipe and PTY readers apply backpressure when the broadcast queue fills.
+The diagnostic view counts EKF sequence gaps.
 
 Brain → Signal specifications shows firmware-supplied topic, device/port, type,
 units, nominal acquisition period and latest value. Specifications refresh every
@@ -27,15 +27,21 @@ file import/export, view pause, per-measurement selection and these plots:
 - NIS and two-sided 95% chi-square bounds, plus mean-NIS bounds in the summary.
 - Normalized innovation autocorrelation at up to 40 nonzero sample lags and
   approximate ±1.96/√N reference bands. Constant signals have undefined ACF.
-- All six candidate Kalman gains, including gains not applied after rejection.
+- Candidate Kalman gains for each pose component, including gains not applied after rejection.
 
 Current firmware performs scalar measurement updates, so each source uses m=1.
 The summary uses χ²(N)/N for average NIS, not the single-sample interval. Sources
 and reset epochs are not pooled. Full precision and complete records avoid
 mixing residuals, S and gains between updates. The UI resets on stream start and
 estimator reset, ignores duplicate/out-of-order sequence numbers, unwraps millis,
-and reports invalid/missing records. It retains 6,000 total updates and analyzes
-up to 1,200 of the selected source. Import keeps only the newest reset epoch.
+and reports invalid/missing records. The live view retains 6,000 recent updates
+and charts up to 1,200 for the selected source in the current epoch. Save log
+preserves received EKF wire records in arrival order across the capture. Save
+results includes those records, decoded updates and readings, descriptors,
+malformed records, and full per-source statistics by run and reset epoch.
+Starting a new stream, importing a file, or clearing data replaces the capture.
+For a lossy live connection, import the original Drive Lab SD log and compare
+innovation sequences and logger health counters with the live capture.
 
 Statistics include NIS-gated rejections. Measurements rejected before a valid
 innovation exists are absent. Correlation, geometry gates, slip selection and
@@ -52,10 +58,14 @@ with reference-value regression tests. See the
 
 ```text
 GTD1,time_ms,topic,device_kind,port,unit,type,period_ms
-GTE1,time_ms,reset_epoch,sequence,source,residual,S,accepted,Kx,Ky,Kheading,Kvelocity,Kyaw,Kbias
+GTE2,time_ms,reset_epoch,sequence,source,residual,S,accepted,Kx,Ky,Kheading,pose.x_m,pose.y_m,pose.heading_rad
 ```
 
-Source 0 = IMU heading (rad); 1 = gyro bias (rad/s); 2 + port = distance (m).
+The last three fields give the committed EKF pose after the prediction step or individual
+distance update. Heading is in radians counterclockwise from +X. MotionView also reads legacy six-state `GTE1` rows with or without pose.
+MotionView includes the pose in each extended JSON innovation as `pose`.
+
+Source 0 = IMU heading (rad); 2 + port = distance (m).
 `S` is innovation variance including cross-correlation where the filter uses it.
 `accepted` is 0/1. Gain components use state SI units divided by measurement SI
 units. Device ports are 1–21; controller descriptors use port 0. Types are

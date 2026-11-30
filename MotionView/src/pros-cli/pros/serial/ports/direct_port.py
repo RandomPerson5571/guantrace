@@ -1,3 +1,4 @@
+import time
 import sys
 from typing import *
 
@@ -31,6 +32,7 @@ def create_serial_port(port_name: str, timeout: Optional[float] = 1.0) -> serial
 class DirectPort(BasePort):
 
     def __init__(self, port_name: str, **kwargs):
+        self._next_presence_check = 0.0
         self.port_name = port_name
         self.serial: serial.Serial = create_serial_port(port_name=port_name, timeout=kwargs.pop('timeout', 1.0))
         self.buffer: bytearray = bytearray()
@@ -44,6 +46,12 @@ class DirectPort(BasePort):
     def _raise_if_disconnected(self):
         serial_port = getattr(self, "serial", None)
         is_open = getattr(serial_port, "is_open", True)
+        # Every controller FIFO request drains the port before sending. An
+        # empty drain is normal; enumerating USB devices on each one stalls reads.
+        now = time.monotonic()
+        if is_open and now < self._next_presence_check:
+            return
+        self._next_presence_check = now + 0.5
         if not is_open or not self._is_port_present():
             raise PortConnectionException(f"Serial port disconnected: {self.port_name}")
 
